@@ -1,14 +1,28 @@
 import axios from 'axios';
 
-const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
-const baseURL = rawApiUrl
-  ? rawApiUrl.endsWith('/api')
-    ? rawApiUrl
-    : `${rawApiUrl}/api`
-  : '/api';
+const DEFAULT_RENDER_BACKEND = 'https://campusdesk-backend-tmrw.onrender.com';
+
+const resolveBaseURL = () => {
+  const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  if (rawApiUrl) {
+    return rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl}/api`;
+  }
+
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const isLocal = host === 'localhost' || host === '127.0.0.1';
+    const isSameBackendHost = host === 'campusdesk-backend-tmrw.onrender.com';
+    if (isLocal || isSameBackendHost) {
+      return '/api';
+    }
+    return `${DEFAULT_RENDER_BACKEND}/api`;
+  }
+
+  return '/api';
+};
 
 const api = axios.create({
-  baseURL,
+  baseURL: resolveBaseURL(),
   headers: {
     'Content-Type': 'application/json'
   }
