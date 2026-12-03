@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, 
   Calendar, 
@@ -16,6 +16,27 @@ import { useAuth } from '../context/AuthContext';
 import CustomSelect from './CustomSelect';
 import { DAYS_OF_WEEK } from '../utils/timeFormat';
 
+const SLOT_OPTIONS = [
+  { label: '08:00 AM - 08:50 AM', startTime: '08:00', endTime: '08:50' },
+  { label: '08:50 AM - 09:40 AM', startTime: '08:50', endTime: '09:40' },
+  { label: '09:40 AM - 10:30 AM', startTime: '09:40', endTime: '10:30' },
+  { label: '10:30 AM - 11:20 AM', startTime: '10:30', endTime: '11:20' },
+  { label: '11:20 AM - 12:10 PM', startTime: '11:20', endTime: '12:10' },
+  { label: '12:10 PM - 01:00 PM', startTime: '12:10', endTime: '13:00' },
+  { label: '01:00 PM - 01:50 PM (Free Time)', startTime: '13:00', endTime: '13:50' },
+  { label: '01:50 PM - 02:40 PM', startTime: '13:50', endTime: '14:40' },
+  { label: '02:40 PM - 03:30 PM', startTime: '14:40', endTime: '15:30' },
+  { label: '03:30 PM - 04:20 PM', startTime: '15:30', endTime: '16:20' },
+  { label: '04:20 PM - 05:10 PM', startTime: '16:20', endTime: '17:10' }
+];
+
+const toMinutes = (hhmm) => {
+  if (!hhmm || typeof hhmm !== 'string') return -1;
+  const [h, m] = hhmm.trim().split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return -1;
+  return h * 60 + m;
+};
+
 export default function BookClassroomModal({ 
   initialRoomNumber = '', 
   initialDay = '', 
@@ -27,26 +48,14 @@ export default function BookClassroomModal({
   
   const [roomNumber, setRoomNumber] = useState(initialRoomNumber || 'T106');
   const [day, setDay] = useState(initialDay || 'Monday');
-  const [selectedSlotIndex, setSelectedSlotIndex] = useState('2'); // Default to 09:40 - 10:30
+  const [selectedSlotKey, setSelectedSlotKey] = useState('09:40-10:30');
+  const [busySchedule, setBusySchedule] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
   const [category, setCategory] = useState('Guest Lecture');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [createdBooking, setCreatedBooking] = useState(null);
-
-  const slotOptions = [
-    { label: '08:00 AM - 08:50 AM', startTime: '08:00', endTime: '08:50' },
-    { label: '08:50 AM - 09:40 AM', startTime: '08:50', endTime: '09:40' },
-    { label: '09:40 AM - 10:30 AM', startTime: '09:40', endTime: '10:30' },
-    { label: '10:30 AM - 11:20 AM', startTime: '10:30', endTime: '11:20' },
-    { label: '11:20 AM - 12:10 PM', startTime: '11:20', endTime: '12:10' },
-    { label: '12:10 PM - 01:00 PM (Lunch Slot)', startTime: '12:10', endTime: '13:00' },
-    { label: '01:00 PM - 01:50 PM', startTime: '13:00', endTime: '13:50' },
-    { label: '01:50 PM - 02:40 PM', startTime: '13:50', endTime: '14:40' },
-    { label: '02:40 PM - 03:30 PM', startTime: '14:40', endTime: '15:30' },
-    { label: '03:30 PM - 04:20 PM', startTime: '15:30', endTime: '16:20' },
-    { label: '04:20 PM - 05:10 PM', startTime: '16:20', endTime: '17:10' }
-  ];
 
   const commonRooms = [
     { label: 'T106 (T Block)', value: 'T106' },
@@ -88,6 +97,67 @@ export default function BookClassroomModal({
     'Other'
   ];
 
+  // Fetch daywise room occupancy (active classes + approved bookings; excludes cancelled lectures)
+  useEffect(() => {
+    let active = true;
+    const fetchRoomOccupancyForDay = async () => {
+      if (!roomNumber || !day) return;
+      setLoadingSlots(true);
+      try {
+        const res = await api.get('/classrooms/availability', {
+          params: { day, search: roomNumber.trim().toUpperCase() }
+        });
+        if (active && res.data?.success && res.data?.data?.classrooms) {
+          const match = res.data.data.classrooms.find(
+            (r) => (r.roomNumber || '').toUpperCase() === roomNumber.trim().toUpperCase()
+          );
+          const occupiedOnly = (match?.todaySchedule || []).filter((item) => !item.isCancelled);
+          setBusySchedule(occupiedOnly);
+        }
+      } catch (err) {
+        console.warn('Failed to load room daywise occupancy:', err);
+        if (active) setBusySchedule([]);
+      } finally {
+        if (active) setLoadingSlots(false);
+      }
+    };
+
+    fetchRoomOccupancyForDay();
+    return () => {
+      active = false;
+    };
+  }, [roomNumber, day]);
+
+  // Filter slots to show ONLY empty, unoccupied slots for the chosen room & day
+  const availableSlotOptions = useMemo(() => {
+    return SLOT_OPTIONS.filter((opt) => {
+      const sStart = toMinutes(opt.startTime);
+      const sEnd = toMinutes(opt.endTime);
+      const overlaps = busySchedule.some((entry) => {
+        const eStart = toMinutes(entry.startTime);
+        const eEnd = toMinutes(entry.endTime);
+        if (eStart < 0 || eEnd < 0) return false;
+        return sStart < eEnd && eStart < sEnd;
+      });
+      return !overlaps;
+    }).map((opt) => ({
+      ...opt,
+      key: `${opt.startTime}-${opt.endTime}`
+    }));
+  }, [busySchedule]);
+
+  // Keep selected slot synchronized cleanly with available slots when room or day switches
+  useEffect(() => {
+    if (availableSlotOptions.length === 0) {
+      setSelectedSlotKey('');
+      return;
+    }
+    const stillValid = availableSlotOptions.some((o) => o.key === selectedSlotKey);
+    if (!stillValid) {
+      setSelectedSlotKey(availableSlotOptions[0].key);
+    }
+  }, [availableSlotOptions, selectedSlotKey]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -95,11 +165,17 @@ export default function BookClassroomModal({
     if (!roomNumber.trim()) {
       return setError('Please select a classroom room number.');
     }
+    if (!selectedSlotKey) {
+      return setError(`No unoccupied time slots remain for ${roomNumber} on ${day}. Please pick another day or classroom.`);
+    }
     if (!description.trim()) {
       return setError('Please provide a booking purpose/description.');
     }
 
-    const slotObj = slotOptions[parseInt(selectedSlotIndex, 10)] || slotOptions[0];
+    const slotObj = availableSlotOptions.find((o) => o.key === selectedSlotKey);
+    if (!slotObj) {
+      return setError('Selected slot is no longer available. Please choose an empty slot.');
+    }
 
     setLoading(true);
     try {
@@ -180,7 +256,7 @@ export default function BookClassroomModal({
                 <span className="font-bold text-slate-800 dark:text-slate-200">{createdBooking.roomNumber} ({createdBooking.block})</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Day & Slot:</span>
+                <span className="text-slate-500">Day &amp; Slot:</span>
                 <span className="font-semibold text-slate-700 dark:text-slate-300">{createdBooking.day}, {createdBooking.slot}</span>
               </div>
               <div className="flex justify-between">
@@ -235,7 +311,7 @@ export default function BookClassroomModal({
                 placeholder="Select Classroom..."
               />
 
-              {/* Day and Slot Grid */}
+              {/* Day and Available Slot Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <CustomSelect
                   label="Day of Week"
@@ -247,23 +323,47 @@ export default function BookClassroomModal({
                 />
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-indigo-500" />
-                    Time Period / Slot
-                  </label>
-                  <select
-                    value={selectedSlotIndex}
-                    onChange={(e) => setSelectedSlotIndex(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  >
-                    {slotOptions.map((opt, idx) => (
-                      <option key={idx} value={String(idx)}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      Empty Time Slots
+                    </span>
+                    <span className="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                      {loadingSlots
+                        ? 'Checking...'
+                        : `${availableSlotOptions.length} open on ${day.slice(0, 3)}`}
+                    </span>
+                  </div>
+                  <CustomSelect
+                    options={availableSlotOptions.map((opt) => ({
+                      label: opt.label,
+                      value: opt.key,
+                      badge: 'OPEN'
+                    }))}
+                    value={selectedSlotKey}
+                    onChange={setSelectedSlotKey}
+                    icon={Clock}
+                    accent="indigo"
+                    size="sm"
+                    disabled={loadingSlots || availableSlotOptions.length === 0}
+                    placeholder={
+                      loadingSlots
+                        ? 'Checking free slots...'
+                        : availableSlotOptions.length === 0
+                        ? `No empty slots on ${day}`
+                        : 'Select empty slot...'
+                    }
+                  />
                 </div>
               </div>
+
+              {!loadingSlots && availableSlotOptions.length === 0 && (
+                <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                  <span>
+                    All time slots in <strong>{roomNumber}</strong> on <strong>{day}</strong> are currently occupied or booked. Select a different day or classroom.
+                  </span>
+                </div>
+              )}
 
               {/* Event Category Selector */}
               <CustomSelect
@@ -278,7 +378,7 @@ export default function BookClassroomModal({
               {/* Purpose / Description */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                  Event Description & Requirement
+                  Event Description &amp; Requirement
                 </label>
                 <textarea
                   rows={2}
@@ -312,8 +412,8 @@ export default function BookClassroomModal({
               </button>
               <button
                 type="submit"
-                disabled={loading}
-                className="px-5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 flex items-center gap-2"
+                disabled={loading || loadingSlots || availableSlotOptions.length === 0}
+                className="px-5 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 {loading ? 'Submitting Request...' : 'Submit Booking Request'}
                 <Send className="w-3.5 h-3.5" />

@@ -56,21 +56,21 @@ export default function AdminTicketPanelModal({ onClose, onTicketUpdated }) {
       <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder shadow-2xl overflow-hidden">
         
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-100 dark:border-darkborder">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-thapar-100 dark:bg-thapar-950 text-thapar-600 dark:text-thapar-400 flex items-center justify-center">
-              <ShieldCheck className="w-6 h-6" />
+        <div className="flex items-center justify-between gap-3 p-5 sm:p-6 border-b border-slate-100 dark:border-darkborder shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-thapar-100 dark:bg-thapar-950 text-thapar-600 dark:text-thapar-400 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                   Admin Maintenance Governance Panel
                 </h2>
-                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-thapar-100 text-thapar-700 dark:bg-thapar-900 dark:text-thapar-300">
+                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-thapar-100 text-thapar-700 dark:bg-thapar-900 dark:text-thapar-300 shrink-0">
                   ADMIN ONLY
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Review reported classroom issues, place rooms under maintenance, or mark issues as resolved.
               </p>
             </div>
@@ -78,15 +78,15 @@ export default function AdminTicketPanelModal({ onClose, onTicketUpdated }) {
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Filter Controls Bar */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-darkborder flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
+        <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-100 dark:border-darkborder flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+          <div className="flex items-center gap-2 flex-wrap">
             <Filter className="w-4 h-4 text-slate-400" />
             <span className="font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">Filter Status:</span>
             {['ALL', 'PENDING', 'UNDER_MAINTENANCE', 'RESOLVED'].map(st => (

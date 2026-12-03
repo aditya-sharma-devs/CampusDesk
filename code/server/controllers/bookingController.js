@@ -4,9 +4,16 @@ const TimetableEntry = require('../models/TimetableEntry');
 const { extractBlockFromRoom } = require('../utils/blockUtils');
 const { timeToMinutes } = require('../utils/timeUtils');
 const { sampleTimetableEntries } = require('../data/sampleTimetable');
+const { doesCancellationMatchEntry } = require('../utils/cancellationUtils');
+const { createNotification } = require('./notificationController');
+const { sendBookingStatusEmail } = require('../services/emailService');
 
 // In-memory fallback store
 let memoryBookings = [];
+
+// Helper to check DB connectivity
+const isDbConnected = () =>
+  Boolean(mongoose.connection && mongoose.connection.readyState === 1);
 
 // Helper to generate unique Booking ID (e.g. THP-BK-642190)
 const generateBookingId = () => {
@@ -66,25 +73,31 @@ exports.createBooking = async (req, res) => {
 
     // 1. Conflict check against regular timetable entries
     let timetableEntries = [];
-    try {
-      timetableEntries = await TimetableEntry.find({ 
-        day: cleanedDay, 
-        classroom: cleanedRoom 
-      }).lean();
-    } catch (err) {
-      timetableEntries = sampleTimetableEntries.filter(
-        e => e.day.toLowerCase() === cleanedDay.toLowerCase() && e.classroom.toUpperCase() === cleanedRoom
-      );
+    if (isDbConnected()) {
+      try {
+        timetableEntries = await TimetableEntry.find({ 
+          day: cleanedDay, 
+          classroom: cleanedRoom 
+        }).lean();
+      } catch (err) {}
     }
 
     if (!timetableEntries || timetableEntries.length === 0) {
-      timetableEntries = sampleTimetableEntries.filter(
+      const { getOfflineCustomEntries } = require('./timetableController');
+      timetableEntries = [...sampleTimetableEntries, ...getOfflineCustomEntries()].filter(
         e => e.day.toLowerCase() === cleanedDay.toLowerCase() && e.classroom.toUpperCase() === cleanedRoom
       );
     }
 
+    const { getActiveCancellations } = require('./announcementController');
+    const activeCancellations = await getActiveCancellations(cleanedDay);
+
     const timetableConflict = timetableEntries.find(entry => {
-      // Exclude Lab sessions if applicable, but check lecture collisions
+      // Ignore entries cancelled for this week since the room is un-occupied
+      const isCancelled = activeCancellations.some(c =>
+        doesCancellationMatchEntry(c, entry, cleanedRoom)
+      );
+      if (isCancelled) return false;
       return isOverlap(startTime, endTime, entry.startTime, entry.endTime);
     });
 
@@ -97,16 +110,14 @@ exports.createBooking = async (req, res) => {
 
     // 2. Conflict check against already APPROVED bookings
     let existingBookings = [];
-    try {
-      existingBookings = await Booking.find({
-        roomNumber: cleanedRoom,
-        day: cleanedDay,
-        status: 'APPROVED'
-      }).lean();
-    } catch (err) {
-      existingBookings = memoryBookings.filter(
-        b => b.roomNumber === cleanedRoom && b.day === cleanedDay && b.status === 'APPROVED'
-      );
+    if (isDbConnected()) {
+      try {
+        existingBookings = await Booking.find({
+          roomNumber: cleanedRoom,
+          day: cleanedDay,
+          status: 'APPROVED'
+        }).lean();
+      } catch (err) {}
     }
 
     if (!existingBookings || existingBookings.length === 0) {
@@ -134,24 +145,29 @@ exports.createBooking = async (req, res) => {
 
     let newBookingObj = null;
 
-    try {
-      const booking = await Booking.create({
-        bookingId,
-        roomNumber: cleanedRoom,
-        block: computedBlock,
-        day: cleanedDay,
-        startTime,
-        endTime,
-        slot: slot || `${startTime} - ${endTime}`,
-        description: description.trim(),
-        category: category || 'Guest Lecture',
-        requestedBy,
-        status: 'PENDING'
-      });
+    if (isDbConnected()) {
+      try {
+        const booking = await Booking.create({
+          bookingId,
+          roomNumber: cleanedRoom,
+          block: computedBlock,
+          day: cleanedDay,
+          startTime,
+          endTime,
+          slot: slot || `${startTime} - ${endTime}`,
+          description: description.trim(),
+          category: category || 'Guest Lecture',
+          requestedBy,
+          status: 'PENDING'
+        });
 
-      newBookingObj = booking.toObject ? booking.toObject() : booking;
-    } catch (dbErr) {
-      console.warn('⚠️ DB offline during booking creation. Saving to in-memory store.');
+        newBookingObj = booking.toObject ? booking.toObject() : booking;
+      } catch (dbErr) {
+        console.warn('⚠️ DB write error during booking creation. Falling back to in-memory store.');
+      }
+    }
+
+    if (!newBookingObj) {
       newBookingObj = {
         _id: 'mem_bk_' + Date.now(),
         bookingId,
@@ -282,15 +298,17 @@ exports.updateBookingStatus = async (req, res) => {
     }
 
     let booking = null;
-    try {
-      if (mongoose.Types.ObjectId.isValid(id)) {
-        booking = await Booking.findById(id);
+    if (isDbConnected()) {
+      try {
+        if (mongoose.Types.ObjectId.isValid(id)) {
+          booking = await Booking.findById(id);
+        }
+        if (!booking) {
+          booking = await Booking.findOne({ bookingId: id });
+        }
+      } catch (err) {
+        console.warn('Booking lookup fallback in memory:', err.message);
       }
-      if (!booking) {
-        booking = await Booking.findOne({ bookingId: id });
-      }
-    } catch (err) {
-      console.warn('Booking lookup fallback in memory:', err.message);
     }
 
     // In-memory fallback if not found in DB
@@ -310,15 +328,18 @@ exports.updateBookingStatus = async (req, res) => {
     // If approving, check again for potential conflicts with other APPROVED bookings
     if (status === 'APPROVED') {
       let existingApproved = [];
-      try {
-        existingApproved = await Booking.find({
-          _id: { $ne: currentBookingData._id },
-          bookingId: { $ne: currentBookingData.bookingId },
-          roomNumber: currentBookingData.roomNumber,
-          day: currentBookingData.day,
-          status: 'APPROVED'
-        }).lean();
-      } catch (err) {
+      if (isDbConnected()) {
+        try {
+          existingApproved = await Booking.find({
+            _id: { $ne: currentBookingData._id },
+            bookingId: { $ne: currentBookingData.bookingId },
+            roomNumber: currentBookingData.roomNumber,
+            day: currentBookingData.day,
+            status: 'APPROVED'
+          }).lean();
+        } catch (err) {}
+      }
+      if (!existingApproved || existingApproved.length === 0) {
         existingApproved = memoryBookings.filter(
           b => (b._id !== id && b.bookingId !== id) &&
                b.roomNumber === currentBookingData.roomNumber &&
@@ -360,6 +381,50 @@ exports.updateBookingStatus = async (req, res) => {
       if (adminRemarks !== undefined) memoryBookings[memIndex].adminRemarks = adminRemarks;
       memoryBookings[memIndex].processedBy = processedBy;
       if (!updatedObj) updatedObj = memoryBookings[memIndex];
+    }
+
+    // Notify respective requesting Faculty / Organisation member when Admin approves or rejects
+    if ((status === 'APPROVED' || status === 'REJECTED') && updatedObj?.requestedBy?.email) {
+      const slotDisplay = updatedObj.slot || `${updatedObj.startTime} - ${updatedObj.endTime}`;
+      const isApproved = status === 'APPROVED';
+
+      createNotification({
+        recipientEmail: updatedObj.requestedBy.email,
+        recipientRole: 'FACULTY_ORGANISATION',
+        type: isApproved ? 'BOOKING_APPROVED' : 'BOOKING_REJECTED',
+        title: isApproved
+          ? `Booking Approved: ${updatedObj.roomNumber} (${updatedObj.bookingId})`
+          : `Booking Rejected: ${updatedObj.roomNumber} (${updatedObj.bookingId})`,
+        message: isApproved
+          ? `Your classroom booking for ${updatedObj.roomNumber} (${updatedObj.block}) on ${updatedObj.day} (${slotDisplay}) was approved by ${processedBy.name}.`
+          : `Your classroom booking for ${updatedObj.roomNumber} (${updatedObj.block}) on ${updatedObj.day} (${slotDisplay}) was declined by ${processedBy.name}.`,
+        meta: {
+          classroom: updatedObj.roomNumber,
+          block: updatedObj.block,
+          day: updatedObj.day,
+          startTime: updatedObj.startTime,
+          endTime: updatedObj.endTime,
+          slot: slotDisplay,
+          bookingId: updatedObj.bookingId,
+          facultyName: updatedObj.requestedBy.name,
+          adminRemarks: updatedObj.adminRemarks || ''
+        }
+      }).catch((err) => console.warn('Booking notification error:', err.message));
+
+      sendBookingStatusEmail({
+        to: updatedObj.requestedBy.email,
+        facultyName: updatedObj.requestedBy.name,
+        bookingId: updatedObj.bookingId,
+        roomNumber: updatedObj.roomNumber,
+        block: updatedObj.block,
+        day: updatedObj.day,
+        slotLabel: slotDisplay,
+        description: updatedObj.description,
+        category: updatedObj.category,
+        status,
+        adminRemarks: updatedObj.adminRemarks || '',
+        processedByName: processedBy.name
+      }).catch(() => {});
     }
 
     return res.status(200).json({

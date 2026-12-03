@@ -2,9 +2,11 @@ const mongoose = require('mongoose');
 const { getClassroomAvailability } = require('../services/availabilityService');
 const TimetableEntry = require('../models/TimetableEntry');
 const Classroom = require('../models/Classroom');
-const { sampleTimetableEntries } = require('../data/sampleTimetable');
+const { sampleClassrooms, sampleTimetableEntries } = require('../data/sampleTimetable');
+const { getOfflineCustomEntries } = require('./timetableController');
 const { extractBlockFromRoom } = require('../utils/blockUtils');
 const { getActiveCancellations } = require('./announcementController');
+const { doesCancellationMatchEntry } = require('../utils/cancellationUtils');
 
 // @desc    Get real-time or future classroom availability
 // @route   GET /api/classrooms/availability
@@ -42,38 +44,37 @@ exports.getClassroomDetails = async (req, res) => {
     const computedBlock = extractBlockFromRoom(roomNumber);
 
     let schedule = [];
+    let roomDoc = null;
+    let usedDatabase = false;
+
     if (mongoose.connection && mongoose.connection.readyState === 1) {
       try {
-        schedule = await TimetableEntry.find({ classroom: roomNumber }).lean();
+        const totalInDb = await TimetableEntry.estimatedDocumentCount();
+        if (totalInDb > 0) {
+          schedule = await TimetableEntry.find({ classroom: roomNumber }).lean();
+          usedDatabase = true;
+        }
+        roomDoc = await Classroom.findOne({ roomNumber }).lean();
       } catch (dbErr) {
         console.warn('⚠️ DB offline. Using sample dataset for room details.');
       }
     }
 
-    if (!schedule || schedule.length === 0) {
-      schedule = sampleTimetableEntries.filter(
-        e => e.classroom.toUpperCase() === roomNumber
+    if (!usedDatabase) {
+      schedule = [...sampleTimetableEntries, ...getOfflineCustomEntries()].filter(
+        e => (e.classroom || '').toUpperCase() === roomNumber
       );
+    }
+    if (!roomDoc) {
+      roomDoc = sampleClassrooms.find(r => r.roomNumber.toUpperCase() === roomNumber) || null;
     }
 
     // Check active cancellations for this classroom
     const activeCancellations = await getActiveCancellations();
     const taggedSchedule = schedule.map(entry => {
-      const isCancelled = activeCancellations.some(c => {
-        if (!c.classroom) return false;
-        const sameRoom = c.classroom.toUpperCase() === roomNumber;
-        const sameDay = !c.day || c.day.toLowerCase() === (entry.day || '').toLowerCase();
-        if (!sameRoom || !sameDay) return false;
-
-        if (c.startTime && c.endTime) {
-          return c.startTime === entry.startTime && c.endTime === entry.endTime;
-        }
-        if (c.slot) {
-          const sClean = c.slot.replace(/\s+(AM|PM)/gi, '');
-          if (sClean.includes(entry.startTime)) return true;
-        }
-        return true;
-      });
+      const isCancelled = activeCancellations.some(c =>
+        doesCancellationMatchEntry(c, entry, roomNumber)
+      );
 
       return {
         ...entry,
@@ -82,12 +83,14 @@ exports.getClassroomDetails = async (req, res) => {
       };
     });
 
-    // Organize weekly schedule by day
+    // Organize weekly schedule by day, sorted by startTime
     const daysOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const scheduleByDay = {};
 
     daysOrder.forEach(d => {
-      scheduleByDay[d] = taggedSchedule.filter(e => e.day.toLowerCase() === d.toLowerCase());
+      scheduleByDay[d] = taggedSchedule
+        .filter(e => e.day.toLowerCase() === d.toLowerCase())
+        .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
     });
 
     return res.status(200).json({
@@ -95,7 +98,8 @@ exports.getClassroomDetails = async (req, res) => {
       data: {
         roomNumber,
         block: computedBlock,
-        roomType: 'LECTURE',
+        roomType: roomDoc?.roomType || 'LECTURE',
+        capacity: roomDoc?.capacity || 60,
         totalWeeklyClasses: taggedSchedule.length,
         scheduleByDay,
         rawSchedule: taggedSchedule

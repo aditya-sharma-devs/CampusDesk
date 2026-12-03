@@ -109,6 +109,10 @@ const announcementSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
       default: ''
+    },
+    dismissedBy: {
+      type: [String],
+      default: []
     }
   },
   {

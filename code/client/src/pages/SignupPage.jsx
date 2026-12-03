@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { School, UserPlus, AlertCircle, ShieldCheck } from 'lucide-react';
+import { School, UserPlus, AlertCircle, ArrowLeft, User, GraduationCap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from '../components/ThemeToggle';
+import CustomSelect from '../components/CustomSelect';
 
 export default function SignupPage() {
   const [formData, setFormData] = useState({
@@ -65,29 +66,45 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center bg-slate-50 dark:bg-darkbg py-12 px-4 sm:px-6 lg:px-8 transition-colors">
-      
-      <div className="absolute top-6 right-6">
+    <div className="relative min-h-screen flex flex-col justify-between bg-slate-50 dark:bg-darkbg py-6 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-hero-grid opacity-60 [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_75%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-72 rounded-full blur-3xl bg-thapar-500/15"
+      />
+
+      {/* Responsive Top Header Bar */}
+      <div className="relative max-w-md w-full mx-auto flex items-center justify-between">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-thapar-600 dark:hover:text-thapar-400 transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to Home
+        </Link>
         <ThemeToggle />
       </div>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-flex items-center gap-3 group">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-thapar-600 to-thapar-500 text-white flex items-center justify-center shadow-lg shadow-thapar-500/25 group-hover:scale-105 transition-transform">
-            <School className="w-6 h-6" />
-          </div>
-        </Link>
-        
-        <h2 className="mt-4 text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-          Create Your Account
-        </h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Join the Thapar Classroom Availability Platform
-        </p>
-      </div>
+      <div className="relative my-auto py-6 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="text-center">
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-thapar-600 to-thapar-500 text-white flex items-center justify-center shadow-lg shadow-thapar-500/25 group-hover:scale-105 transition-transform">
+              <School className="w-6 h-6" />
+            </div>
+          </Link>
+          
+          <h2 className="mt-4 text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            Create Your Account
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Join the Thapar Classroom Availability Platform
+          </p>
+        </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder rounded-3xl p-8 shadow-xl space-y-6">
+        <div className="mt-7 bg-white/95 dark:bg-darkcard/95 backdrop-blur-xl border border-slate-200 dark:border-darkborder rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
           
           {error && (
             <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2.5">
@@ -127,24 +144,22 @@ export default function SignupPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Role
-                </label>
-                <select
-                  name="role"
-                  value={formData.role}
-                  onChange={handleChange}
-                  className="w-full px-3 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-thapar-500 transition-colors"
-                >
-                  <option value="STUDENT">Student</option>
-                  <option value="FACULTY_ORGANISATION">Faculty / Organisation</option>
-                </select>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <CustomSelect
+                label="Role"
+                options={[
+                  { label: 'Student', value: 'STUDENT', sublabel: 'Batch timetable & alerts' },
+                  { label: 'Faculty / Organisation', value: 'FACULTY_ORGANISATION', sublabel: 'Room booking & scheduling' }
+                ]}
+                value={formData.role}
+                onChange={(val) => setFormData({ ...formData, role: val })}
+                icon={User}
+                accent="thapar"
+                size="sm"
+              />
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
+                <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 uppercase tracking-wider">
                   Department / Branch
                 </label>
                 <input
@@ -153,7 +168,7 @@ export default function SignupPage() {
                   value={formData.department}
                   onChange={handleChange}
                   placeholder="e.g. CSED, COE, ECE"
-                  className="w-full px-3 py-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs focus:outline-none focus:ring-2 focus:ring-thapar-500 transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-thapar-500 transition-colors"
                 />
               </div>
             </div>
@@ -169,23 +184,25 @@ export default function SignupPage() {
                     Required for Broadcasts
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <select
-                    name="batch"
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+                  <CustomSelect
+                    options={[
+                      { label: '3P14 (CSE Group 14)', value: '3P14' },
+                      { label: '3CO1 (COE Group 1)', value: '3CO1' },
+                      { label: '3CO2 (COE Group 2)', value: '3CO2' },
+                      { label: '3CO3 (COE Group 3)', value: '3CO3' },
+                      { label: '3CO4 (COE Group 4)', value: '3CO4' },
+                      { label: '3CO5 (COE Group 5)', value: '3CO5' },
+                      { label: '3CO6 (COE Group 6)', value: '3CO6' },
+                      { label: '3ENC1 (ENC Group 1)', value: '3ENC1' },
+                      { label: 'Custom / Other Batch', value: 'OTHER' }
+                    ]}
                     value={formData.batch}
-                    onChange={handleChange}
-                    className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-darkcard border border-emerald-200 dark:border-emerald-700 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  >
-                    <option value="3P14">3P14 (CSE Group 14)</option>
-                    <option value="3CO1">3CO1 (COE Group 1)</option>
-                    <option value="3CO2">3CO2 (COE Group 2)</option>
-                    <option value="3CO3">3CO3 (COE Group 3)</option>
-                    <option value="3CO4">3CO4 (COE Group 4)</option>
-                    <option value="3CO5">3CO5 (COE Group 5)</option>
-                    <option value="3CO6">3CO6 (COE Group 6)</option>
-                    <option value="3ENC1">3ENC1 (ENC Group 1)</option>
-                    <option value="OTHER">Custom / Other Batch</option>
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, batch: val })}
+                    icon={GraduationCap}
+                    accent="emerald"
+                    size="sm"
+                  />
 
                   {formData.batch === 'OTHER' ? (
                     <input
@@ -257,6 +274,8 @@ export default function SignupPage() {
 
         </div>
       </div>
+
+      <div className="h-4" />
     </div>
   );
 }

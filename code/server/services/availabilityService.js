@@ -9,9 +9,11 @@ const TimetableEntry = require('../models/TimetableEntry');
 const { timeToMinutes, getCurrentDayName, getCurrentTimeStr, getDateForDayOfWeek } = require('../utils/timeUtils');
 const { extractBlockFromRoom } = require('../utils/blockUtils');
 const { sampleClassrooms, sampleTimetableEntries } = require('../data/sampleTimetable');
+const { getOfflineCustomEntries } = require('../controllers/timetableController');
 const { getUnresolvedTicketsMap } = require('../controllers/ticketController');
 const { getApprovedBookingsForDay } = require('../controllers/bookingController');
 const { getActiveCancellations } = require('../controllers/announcementController');
+const { doesCancellationMatchEntry } = require('../utils/cancellationUtils');
 
 /**
  * Calculates classroom availability for a given day and time slot.
@@ -28,23 +30,32 @@ async function getClassroomAvailability({ day, time, block, search }) {
   let classroomsData = [];
   let entriesData = [];
 
+  let usedDbEntries = false;
   if (mongoose.connection && mongoose.connection.readyState === 1) {
     try {
       classroomsData = await Classroom.find({ isActive: true }).lean();
-      entriesData = await TimetableEntry.find({ day: targetDay }).lean();
+      const totalEntriesInDb = await TimetableEntry.estimatedDocumentCount();
+      if (totalEntriesInDb > 0) {
+        entriesData = await TimetableEntry.find({
+          day: { $regex: new RegExp(`^${targetDay}$`, 'i') }
+        }).lean();
+        usedDbEntries = true;
+      }
     } catch (err) {
       console.warn('⚠️ MongoDB fetch failed or offline. Using sample dataset fallback.');
     }
   }
 
-  // Fallback to sample data if database returned empty
+  // Fallback to sample data if database returned empty or is offline
   if (!classroomsData || classroomsData.length === 0) {
     classroomsData = sampleClassrooms;
   }
-  if (!entriesData || entriesData.length === 0) {
-    entriesData = sampleTimetableEntries.filter(e => e.day.toLowerCase() === targetDay.toLowerCase());
+  if (!usedDbEntries) {
+    entriesData = [...sampleTimetableEntries, ...getOfflineCustomEntries()].filter(
+      e => (e.day || '').toLowerCase() === targetDay.toLowerCase()
+    );
   } else {
-    entriesData = entriesData.filter(e => e.day.toLowerCase() === targetDay.toLowerCase());
+    entriesData = entriesData.filter(e => (e.day || '').toLowerCase() === targetDay.toLowerCase());
   }
 
   // Fetch active unresolved tickets mapped by room number (ONLY PENDING & UNDER_MAINTENANCE)
@@ -66,40 +77,8 @@ async function getClassroomAvailability({ day, time, block, search }) {
     const roomEntriesToday = entriesData.filter(e => e.classroom.toUpperCase() === roomNumber);
 
     // Helper: Determine if a specific timetable entry has been cancelled by an instructor
-    const isEntryCancelled = (entry) => {
-      const startMins = timeToMinutes(entry.startTime);
-      const endMins = timeToMinutes(entry.endTime);
-
-      return activeCancellations.some(c => {
-        if (!c.classroom) return false;
-        const sameRoom = c.classroom.toUpperCase() === roomNumber;
-        const sameDay = !c.day || c.day.toLowerCase() === targetDay.toLowerCase();
-        if (!sameRoom || !sameDay) return false;
-
-        // Check time matching
-        if (c.startTime && c.endTime) {
-          const cStart = timeToMinutes(c.startTime);
-          const cEnd = timeToMinutes(c.endTime);
-          return (cStart <= startMins && cEnd >= endMins) ||
-                 (c.startTime === entry.startTime && c.endTime === entry.endTime) ||
-                 (Math.abs(cStart - startMins) <= 15);
-        }
-
-        if (c.slot) {
-          const slotClean = c.slot.replace(/\s+(AM|PM)/gi, '');
-          if (slotClean.includes(entry.startTime)) return true;
-        }
-
-        // If batch also specified and matches
-        if (c.targetBatch && c.targetBatch !== 'ALL') {
-          if (entry.batch && entry.batch.toUpperCase() === c.targetBatch.toUpperCase()) {
-            return true;
-          }
-        }
-
-        return true;
-      });
-    };
+    const isEntryCancelled = (entry) =>
+      activeCancellations.some((c) => doesCancellationMatchEntry(c, entry, roomNumber));
 
     // Get approved bookings for this room today
     const roomBookingsToday = approvedBookingsToday.filter(b => b.roomNumber.toUpperCase() === roomNumber);

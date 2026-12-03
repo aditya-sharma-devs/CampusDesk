@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { School, Eye, EyeOff, LogIn, AlertCircle } from 'lucide-react';
+import { School, Eye, EyeOff, LogIn, AlertCircle, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from '../components/ThemeToggle';
 
@@ -34,30 +34,45 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center bg-slate-50 dark:bg-darkbg py-12 px-4 sm:px-6 lg:px-8 transition-colors">
-      
-      {/* Top Header Controls */}
-      <div className="absolute top-6 right-6">
+    <div className="relative min-h-screen flex flex-col justify-between bg-slate-50 dark:bg-darkbg py-6 px-4 sm:px-6 lg:px-8 transition-colors overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-hero-grid opacity-60 [mask-image:radial-gradient(ellipse_at_top,black_25%,transparent_75%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[520px] h-72 rounded-full blur-3xl bg-thapar-500/15"
+      />
+
+      {/* Responsive Top Header Bar */}
+      <div className="relative max-w-md w-full mx-auto flex items-center justify-between">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-thapar-600 dark:hover:text-thapar-400 transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to Home
+        </Link>
         <ThemeToggle />
       </div>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link to="/" className="inline-flex items-center gap-3 group">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-thapar-600 to-thapar-500 text-white flex items-center justify-center shadow-lg shadow-thapar-500/25 group-hover:scale-105 transition-transform">
-            <School className="w-6 h-6" />
-          </div>
-        </Link>
-        
-        <h2 className="mt-4 text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-          Welcome Back
-        </h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Thapar Classroom Availability & Scheduling Portal
-        </p>
-      </div>
+      <div className="relative my-auto py-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="text-center">
+          <Link to="/" className="inline-flex items-center gap-3 group">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-thapar-600 to-thapar-500 text-white flex items-center justify-center shadow-lg shadow-thapar-500/25 group-hover:scale-105 transition-transform">
+              <School className="w-6 h-6" />
+            </div>
+          </Link>
+          
+          <h2 className="mt-4 text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            Welcome Back
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Thapar Classroom Availability &amp; Scheduling Portal
+          </p>
+        </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder rounded-3xl p-8 shadow-xl space-y-6">
+        <div className="mt-7 bg-white/95 dark:bg-darkcard/95 backdrop-blur-xl border border-slate-200 dark:border-darkborder rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
           
           {error && (
             <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2.5">
@@ -125,6 +140,8 @@ export default function LoginPage() {
 
         </div>
       </div>
+
+      <div className="h-4" />
     </div>
   );
 }
