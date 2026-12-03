@@ -29,7 +29,7 @@ import TicketDetailModal from '../components/TicketDetailModal';
 import TypingGreeting from '../components/TypingGreeting';
 import CustomSelect from '../components/CustomSelect';
 import { AnimatedNumber } from '../components/DashboardPrimitives';
-import { STANDARD_SLOTS, DAYS_OF_WEEK } from '../utils/timeFormat';
+import { STANDARD_SLOTS, DAYS_OF_WEEK, formatTo12Hour } from '../utils/timeFormat';
 import { useAuth } from '../context/AuthContext';
 import StudentDashboardPage from './StudentDashboardPage';
 
@@ -342,7 +342,7 @@ export default function DashboardPage() {
                       </span>
                     </div>
                     <span className="text-xs font-extrabold text-rose-600 dark:text-rose-400">
-                      {meta.day || 'Today'} • {meta.time || 'Current Time'}
+                      {meta.day || 'Today'} • {meta.time ? formatTo12Hour(meta.time) : 'Current Time'} IST
                     </span>
                   </div>
 
@@ -395,7 +395,7 @@ export default function DashboardPage() {
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-700/80 text-[11px] font-bold text-slate-700 dark:text-slate-200 shadow-2xs">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                     <span>
-                      {meta.day || 'Today'} • {meta.time || 'Current Time'}
+                      {meta.day || 'Today'} • {meta.time ? formatTo12Hour(meta.time) : 'Current Time'} IST
                     </span>
                   </div>
                 </div>

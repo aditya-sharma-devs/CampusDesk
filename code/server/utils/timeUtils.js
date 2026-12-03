@@ -1,7 +1,26 @@
 /**
- * Time Utilities for Timetable Processing
- * Handles parsing, normalization, slot checking, and day resolution.
+ * Time Utilities for Timetable Processing (Always evaluated in Campus IST: UTC+05:30)
+ * Handles parsing, normalization, slot checking, and day resolution independently of server OS timezone.
  */
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/**
+ * Extracts IST wall-clock components from a Date instance regardless of host timezone (e.g. UTC on Render).
+ * @param {Date} [date]
+ */
+function getISTComponents(date = new Date()) {
+  const safeDate = date instanceof Date && !isNaN(date.getTime()) ? date : new Date();
+  const ist = new Date(safeDate.getTime() + IST_OFFSET_MS);
+  return {
+    year: ist.getUTCFullYear(),
+    month: ist.getUTCMonth(), // 0-11
+    dayOfMonth: ist.getUTCDate(),
+    dayOfWeek: ist.getUTCDay(), // 0 (Sun) - 6 (Sat)
+    hours: ist.getUTCHours(),
+    minutes: ist.getUTCMinutes()
+  };
+}
 
 /**
  * Converts a time string (e.g., "09:40", "11:20", "2:30 PM") into minutes from midnight (0-1439).
@@ -51,31 +70,30 @@ function isTimeWithinSlot(targetTime, startTime, endTime) {
 }
 
 /**
- * Returns the current day of the week in full English name (e.g., "Monday").
+ * Returns the current day of the week in IST in full English name (e.g., "Monday").
  */
 function getCurrentDayName() {
   const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const todayIndex = new Date().getDay();
-  return days[todayIndex];
+  const { dayOfWeek } = getISTComponents();
+  return days[dayOfWeek];
 }
 
 /**
- * Returns current time in 24-hour "HH:mm" format.
+ * Returns current IST time in 24-hour "HH:mm" format.
  */
 function getCurrentTimeStr() {
-  const now = new Date();
-  const hours = String(now.getHours()).padStart(2, '0');
-  const mins = String(now.getMinutes()).padStart(2, '0');
-  return `${hours}:${mins}`;
+  const { hours, minutes } = getISTComponents();
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
 /**
- * Returns the ISO week number and year for a given date.
+ * Returns the ISO week number and year for a given date (evaluated in IST).
  * @param {Date} [date]
  * @returns {{ week: number, year: number }}
  */
 function getWeekNumber(date = new Date()) {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const { year, month, dayOfMonth } = getISTComponents(date);
+  const d = new Date(Date.UTC(year, month, dayOfMonth));
   const dayNum = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
@@ -84,7 +102,7 @@ function getWeekNumber(date = new Date()) {
 }
 
 /**
- * Calculates the exact YYYY-MM-DD date for a given day name in the current week (Monday - Sunday).
+ * Calculates the exact YYYY-MM-DD date (IST) for a given day name in the current week (Monday - Sunday).
  * @param {string} dayName - e.g. "Monday", "Tuesday", "Wednesday"
  * @param {Date} [baseDate] - Reference date (defaults to now)
  * @returns {string} Date string in YYYY-MM-DD format
@@ -100,44 +118,40 @@ function getDateForDayOfWeek(dayName, baseDate = new Date()) {
     'sunday': 7
   };
 
+  const { year, month, dayOfMonth, dayOfWeek } = getISTComponents(baseDate);
   const targetDayIdx = daysMap[(dayName || '').toLowerCase()] || 1;
-  const currentDayIdx = baseDate.getDay() === 0 ? 7 : baseDate.getDay(); // 1 (Mon) - 7 (Sun)
-  
+  const currentDayIdx = dayOfWeek === 0 ? 7 : dayOfWeek; // 1 (Mon) - 7 (Sun)
+
   const diffDays = targetDayIdx - currentDayIdx;
-  const targetDate = new Date(baseDate);
-  targetDate.setDate(baseDate.getDate() + diffDays);
+  const targetUtc = new Date(Date.UTC(year, month, dayOfMonth + diffDays));
 
-  const year = targetDate.getFullYear();
-  const month = String(targetDate.getMonth() + 1).padStart(2, '0');
-  const day = String(targetDate.getDate()).padStart(2, '0');
+  const y = targetUtc.getUTCFullYear();
+  const m = String(targetUtc.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(targetUtc.getUTCDate()).padStart(2, '0');
 
-  return `${year}-${month}-${day}`;
+  return `${y}-${m}-${d}`;
 }
 
 /**
- * Gets the current week boundary: start (Monday 00:00:00), end (Sunday 23:59:59.999).
+ * Gets the current week boundary in IST: start (Monday 00:00:00 IST), end (Sunday 23:59:59.999 IST).
  * Used for setting expiration dates on weekly class cancellations.
  * @param {Date} [baseDate]
  * @returns {{ weekStart: Date, weekEnd: Date, weekNumber: number, year: number }}
  */
 function getWeekRange(baseDate = new Date()) {
-  const currentDayIdx = baseDate.getDay() === 0 ? 7 : baseDate.getDay();
-  
-  // Monday 00:00:00
-  const monday = new Date(baseDate);
-  monday.setDate(baseDate.getDate() - (currentDayIdx - 1));
-  monday.setHours(0, 0, 0, 0);
+  const { year: istYear, month, dayOfMonth, dayOfWeek } = getISTComponents(baseDate);
+  const currentDayIdx = dayOfWeek === 0 ? 7 : dayOfWeek;
 
-  // Sunday 23:59:59.999
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  sunday.setHours(23, 59, 59, 999);
+  // Monday 00:00:00.000 IST expressed as true UTC Date
+  const mondayUtcMs =
+    Date.UTC(istYear, month, dayOfMonth - (currentDayIdx - 1), 0, 0, 0, 0) - IST_OFFSET_MS;
+  const sundayUtcMs = mondayUtcMs + 7 * 24 * 60 * 60 * 1000 - 1;
 
   const { week, year } = getWeekNumber(baseDate);
 
   return {
-    weekStart: monday,
-    weekEnd: sunday,
+    weekStart: new Date(mondayUtcMs),
+    weekEnd: new Date(sundayUtcMs),
     weekNumber: week,
     year
   };
