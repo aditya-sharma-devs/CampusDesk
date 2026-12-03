@@ -178,17 +178,17 @@ export default function Navbar({ onRefreshData, bookModalInitialRoom, onClearBoo
   return (
     <>
       <header className="sticky top-0 z-40 backdrop-blur-md bg-white/80 dark:bg-darkbg/80 border-b border-slate-200/80 dark:border-darkborder transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
           
           {/* Brand Logo */}
-          <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-thapar-600 to-thapar-500 text-white flex items-center justify-center shadow-md shadow-thapar-500/20 group-hover:scale-105 transition-transform duration-200 shrink-0">
-              <School className="w-5 h-5" />
+          <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-2 sm:gap-3 group min-w-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-thapar-600 to-thapar-500 text-white flex items-center justify-center shadow-md shadow-thapar-500/20 group-hover:scale-105 transition-transform duration-200 shrink-0">
+              <School className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <span className="font-bold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight">Thapar</span>
-                <span className="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-thapar-100 text-thapar-700 dark:bg-thapar-900/60 dark:text-thapar-300 border border-thapar-200 dark:border-thapar-700/50">
+              <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+                <span className="font-bold text-sm sm:text-lg text-slate-900 dark:text-white tracking-tight truncate">Thapar</span>
+                <span className="hidden min-[355px]:inline-block text-[9px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-md bg-thapar-100 text-thapar-700 dark:bg-thapar-900/60 dark:text-thapar-300 border border-thapar-200 dark:border-thapar-700/50 shrink-0">
                   CampusDesk
                 </span>
               </div>
@@ -197,7 +197,7 @@ export default function Navbar({ onRefreshData, bookModalInitialRoom, onClearBoo
           </Link>
 
           {/* Navigation Actions */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <ThemeToggle />
 
             {user ? (
@@ -211,23 +211,23 @@ export default function Navbar({ onRefreshData, bookModalInitialRoom, onClearBoo
                       setServicesMenuOpen(false);
                       setDropdownOpen(false);
                     }}
-                    className={`relative p-2.5 rounded-2xl border transition-all duration-200 flex items-center justify-center ${
+                    className={`relative p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all duration-200 flex items-center justify-center ${
                       notifOpen
                         ? 'bg-indigo-50 border-indigo-300 text-indigo-700 dark:bg-indigo-950/80 dark:border-indigo-700 dark:text-indigo-300 shadow-md ring-2 ring-indigo-500/20'
                         : 'border-slate-200/90 dark:border-darkborder bg-white dark:bg-darkcard text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm'
                     }`}
                     title={isStudent ? 'Class Cancellations & Batch Notices' : 'Notifications'}
                   >
-                    <Bell className="w-5 h-5" />
+                    <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
                     {unreadCount > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-sm">
+                      <span className="absolute -top-1 -right-1 min-w-[16px] sm:min-w-[18px] h-4 sm:h-[18px] px-1 rounded-full bg-rose-600 text-white text-[9px] sm:text-[10px] font-black flex items-center justify-center shadow-sm">
                         {unreadCount > 9 ? '9+' : unreadCount}
                       </span>
                     )}
                   </button>
 
                   {notifOpen && (
-                    <div className="fixed inset-x-4 top-[4.25rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-96 max-h-[calc(100vh-5.5rem)] flex flex-col rounded-3xl bg-white dark:bg-darkcard border border-slate-200/90 dark:border-darkborder shadow-2xl z-50 animate-in overflow-hidden">
+                    <div className="fixed inset-x-4 top-[3.75rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-96 max-h-[calc(100vh-5.5rem)] flex flex-col rounded-3xl bg-white dark:bg-darkcard border border-slate-200/90 dark:border-darkborder shadow-2xl z-50 animate-in overflow-hidden">
                       <div className="px-4 py-3.5 border-b border-slate-100 dark:border-darkborder flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <h4 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -348,20 +348,20 @@ export default function Navbar({ onRefreshData, bookModalInitialRoom, onClearBoo
                       setDropdownOpen(false);
                       setNotifOpen(false);
                     }}
-                    className={`p-2.5 rounded-2xl border transition-all duration-200 flex items-center justify-center ${
+                    className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all duration-200 flex items-center justify-center ${
                       servicesMenuOpen
                         ? 'bg-thapar-50 border-thapar-300 text-thapar-700 dark:bg-thapar-950/80 dark:border-thapar-700 dark:text-thapar-300 shadow-md ring-2 ring-thapar-500/20'
                         : 'border-slate-200/90 dark:border-darkborder bg-white dark:bg-darkcard text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm'
                     }`}
                     title="CampusDesk Services"
                   >
-                    <LayoutGrid className="w-5 h-5" />
+                    <LayoutGrid className="w-4 h-4 sm:w-5 sm:h-5" />
                   </button>
 
                   {/* Services Popover Window (Centered full-width on mobile, right-anchored on >= sm) */}
                   {servicesMenuOpen && (
                     <div
-                      className="fixed inset-x-4 top-[4.25rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-[460px] max-h-[calc(100vh-5.25rem)] overflow-y-auto rounded-3xl bg-white dark:bg-darkcard border border-slate-200/90 dark:border-darkborder shadow-2xl p-4 sm:p-5 z-50 animate-in"
+                      className="fixed inset-x-4 top-[3.75rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-[460px] max-h-[calc(100vh-5.25rem)] overflow-y-auto rounded-3xl bg-white dark:bg-darkcard border border-slate-200/90 dark:border-darkborder shadow-2xl p-4 sm:p-5 z-50 animate-in"
                       onMouseLeave={() => setServicesMenuOpen(false)}
                     >
                       {/* Header of Services Window */}
@@ -377,8 +377,8 @@ export default function Navbar({ onRefreshData, bookModalInitialRoom, onClearBoo
                             <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 truncate">Campus Tools &amp; Utilities</p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${roleInfo.pillClass}`}>
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                          <span className={`text-[10px] font-bold px-2 sm:px-2.5 py-0.5 rounded-full border truncate max-w-[120px] sm:max-w-none ${roleInfo.pillClass}`}>
                             {roleInfo.label}
                           </span>
                           <button
@@ -630,21 +630,22 @@ export default function Navbar({ onRefreshData, bookModalInitialRoom, onClearBoo
                       setServicesMenuOpen(false);
                       setNotifOpen(false);
                     }}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-darkborder hover:bg-slate-100 dark:hover:bg-darkcard transition-colors focus:outline-none"
+                    className="flex items-center gap-1.5 sm:gap-2 p-1 sm:px-2.5 sm:py-1.5 rounded-xl border border-slate-200 dark:border-darkborder hover:bg-slate-100 dark:hover:bg-darkcard transition-colors focus:outline-none"
+                    title={user.name || 'Account menu'}
                   >
-                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-thapar-600 dark:text-thapar-400 flex items-center justify-center font-bold text-sm">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-thapar-600 dark:text-thapar-400 flex items-center justify-center font-bold text-xs sm:text-sm shrink-0">
                       {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                     </div>
                     <div className="text-left hidden sm:block">
                       <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 leading-none">{user.name}</p>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 capitalize mt-0.5">{roleInfo.label}</p>
                     </div>
-                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                    <ChevronDown className="hidden sm:block w-4 h-4 text-slate-400" />
                   </button>
 
                   {dropdownOpen && (
                     <div 
-                      className="absolute right-0 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder shadow-xl py-2 z-50 animate-in"
+                      className="fixed inset-x-4 top-[3.75rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-60 rounded-2xl bg-white dark:bg-darkcard border border-slate-200 dark:border-darkborder shadow-xl py-2 z-50 animate-in"
                       onMouseLeave={() => setDropdownOpen(false)}
                     >
                       <div className="px-4 py-2.5 border-b border-slate-100 dark:border-darkborder">
@@ -682,16 +683,16 @@ export default function Navbar({ onRefreshData, bookModalInitialRoom, onClearBoo
                 </div>
               </>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Link
                   to="/login"
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-darkcard transition-colors"
+                  className="px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-darkcard transition-colors whitespace-nowrap"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/signup"
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-thapar-600 hover:bg-thapar-700 shadow-md shadow-thapar-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  className="px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold text-white bg-thapar-600 hover:bg-thapar-700 shadow-md shadow-thapar-500/20 transition-all hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap"
                 >
                   Get Started
                 </Link>
